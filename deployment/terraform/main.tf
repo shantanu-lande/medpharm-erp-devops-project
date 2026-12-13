@@ -108,10 +108,6 @@ resource "aws_security_group" "medpharm_ec2_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  lifecycle {
-    ignore_changes = [ingress]
-  }
-
   tags = {
     Name = "${var.project_name}-ec2-sg"
   }
