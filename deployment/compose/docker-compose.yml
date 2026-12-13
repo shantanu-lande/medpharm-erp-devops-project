@@ -1,0 +1,46 @@
+
+services:
+  user-service:
+    image: shantanu1903/medpharm-erp-user-service:1.0
+    container_name: medpharm-user-service
+    ports:
+      - "8081:8081"
+    environment:
+      MONGODB_URI: ${USER_MONGODB_URI}
+      JWT_SECRET: ${JWT_SECRET}
+    restart: unless-stopped
+
+  product-service:
+    image: shantanu1903/medpharm-erp-product-service:1.0
+    container_name: medpharm-product-service
+    ports:
+      - "8082:8082"
+    environment:
+      MONGODB_URI: ${PRODUCT_MONGODB_URI}
+      JWT_SECRET: ${JWT_SECRET}
+    restart: unless-stopped
+
+  order-service:
+    image: shantanu1903/medpharm-erp-order-service:1.0
+    container_name: medpharm-order-service
+    ports:
+      - "8083:8083"
+    environment:
+      MONGODB_URI: ${ORDER_MONGODB_URI}
+      JWT_SECRET: ${JWT_SECRET}
+      PRODUCT_SERVICE_URL: http://product-service:8082/api/v1
+      USER_SERVICE_URL: http://user-service:8081/api/v1
+    depends_on:
+      - user-service
+      - product-service
+    restart: unless-stopped
+  frontend:
+    image: shantanu1903/medpharm-erp-frontend:1.0
+    container_name: medpharm-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - user-service
+      - product-service
+      - order-service
+    restart: unless-stopped
