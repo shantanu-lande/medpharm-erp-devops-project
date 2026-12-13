@@ -1,5 +1,9 @@
 pipeline {
     agent any
+    parameters {
+        string(name: 'APP_REPO_URL', defaultValue: 'https://github.com/shubhamkalsait/medpharm-erp.git', description: 'Application source repository URL')
+        string(name: 'APP_REPO_BRANCH', defaultValue: 'main', description: 'Application source branch')
+    }
     environment {
         MAVEN_IMAGE   = 'maven:3.9-eclipse-temurin-17'
         NODE_IMAGE    = 'node:20-alpine'
@@ -9,11 +13,22 @@ pipeline {
         IMAGE_TAG     = "1.0.${BUILD_NUMBER}"
         EC2_HOST      = credentials('ec2-host')
         EC2_USER      = 'ubuntu'
-        COMPOSE_DIR   = '/home/ubuntu/medpharm-erp-devops/deployment/compose'
+        COMPOSE_DIR   = '/home/ubuntu/medpharm-erp/deployment/compose'
     }
     stages {
         stage('Checkout') {
-            steps { echo 'Source code checkout completed by Jenkins SCM.' }
+            steps {
+                echo "=== Checking out application source from ${params.APP_REPO_URL} (${params.APP_REPO_BRANCH}) into app/ ==="
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: "*/${params.APP_REPO_BRANCH}"]],
+                    extensions: [
+                        [$class: 'RelativeTargetDirectory', relativeTargetDir: 'app'],
+                        [$class: 'CloneOption', depth: 1, noTags: true, shallow: true]
+                    ],
+                    userRemoteConfigs: [[url: params.APP_REPO_URL]]
+                ])
+            }
         }
         stage('Build & Test Backend Services') {
             steps {

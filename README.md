@@ -1,83 +1,106 @@
-# MedPharm ERP — End-to-End DevSecOps & Cloud Deployment Pipeline
+# MedPharm ERP — DevOps & DevSecOps Implementation
 
-A containerized microservices pharmacy and inventory management platform automated with a **9-stage Jenkins DevSecOps pipeline**, **SonarQube static code analysis & Quality Gates**, **Trivy container image vulnerability scanning**, **Docker Hub release management**, and **automated AWS EC2 deployment**.
+End-to-end containerization, Infrastructure-as-Code (Terraform), static code analysis (SonarQube), container OS vulnerability scanning (Trivy), and 9-stage Jenkins CI/CD automation for **MedPharm ERP**, a B2B pharmaceutical microservices platform deployed on **AWS EC2 (`ap-south-2`)**.
+
+> **Attribution & Repository Scope:** The original MedPharm ERP application source code was developed by [Shubham Kalsait](https://github.com/shubhamkalsait/medpharm-erp). This repository contains my **DevOps, Cloud Infrastructure, Containerization, Security Scanning, and CI/CD Pipeline** implementation. Application source code is excluded from this repository and dynamically checked out into `app/` during Jenkins pipeline execution.
 
 ---
 
-## Architecture & Pipeline Flow
+## Architecture & 9-Stage CI/CD Flow
 
 ```text
-GitHub (main)
-   │
-   ▼
-[1. Checkout SCM]
-   │
-   ├──► [2. Build & Test Backend] ──► Maven (Java 17) builds user, product & order services
-   ├──► [3. Build Frontend]       ──► Node.js 20 builds React production bundle (injected .env)
-   │
-   ▼
-[4. SonarQube Static Analysis] ──► Scans 6.3k+ LOC (Java & TypeScript) with release versioning
-   │
-   ▼
-[5. Quality Gate Enforcement]  ──► Webhook-driven gate (aborts pipeline on failure)
-   │
-   ▼
-[6. Build & Trivy Image Scan]  ──► Builds 4 Docker images & scans OS packages for HIGH/CRITICAL CVEs
-   │
-   ▼
-[7. Push to Docker Hub]        ──► Publishes immutable :1.0.<BUILD_NUMBER> & :1.0 tags
-   │
-   ▼
-[8. Deploy to AWS EC2]         ──► SSH rollout via Docker Compose + remote image pruning
-   │
-   ▼
-[9. Automated Health Check]    ──► Polls Nginx /health endpoint to verify live availability
+GitHub Repositories
+ ├── medpharm-erp-devops-project (CI/CD, Dockerfiles, Compose, Terraform, K8s)
+ └── medpharm-erp (Application source checked out dynamically into app/)
+        │
+        ▼
+[1. Checkout] ──────────────────► Shallow multi-repo checkout of app source into app/
+        │
+        ├──► [2. Backend Build & Test] ──► Maven (Java 17) builds user, product & order services
+        ├──► [3. Frontend Build]       ──► Node.js 20 Alpine builds React/Vite bundle (.env via trap)
+        │
+        ▼
+[4. SonarQube Analysis] ────────► SAST scan across 6,300+ LOC (Java & TypeScript)
+        │
+        ▼
+[5. Quality Gate] ──────────────► Webhook-enforced gate (aborts pipeline on failure)
+        │
+        ▼
+[6. Docker Build & Trivy Scan] ─► Builds 4 multi-stage images + OS-package CVE scan (HIGH/CRITICAL)
+        │
+        ▼
+[7. Push Docker Images] ────────► Pushes :1.0 and immutable :1.0.<BUILD_NUMBER> to Docker Hub
+        │
+        ▼
+[8. Deploy to AWS EC2] ─────────► SSH rollout via Docker Compose + remote image prune
+        │
+        ▼
+[9. Health Check] ──────────────► Remote retry check against Nginx /health endpoint
 ```
 
 ---
 
-## System Components
+## System Architecture
 
-| Layer | Technology / Service | Details |
-| :--- | :--- | :--- |
-| **Frontend & Reverse Proxy** | React, TypeScript, Vite, Nginx | Single-page UI served behind Nginx reverse proxy with `/health` probe |
-| **Backend Microservices** | Java 17, Spring Boot, Maven | `user-service` (8081), `product-service` (8082), `order-service` (8083) |
-| **Database** | MongoDB Atlas | Managed cloud cluster (`medpharm-cluster`) with isolated service collections |
-| **CI/CD Orchestration** | Jenkins (Declarative Pipeline) | 9-stage containerized build pipeline using Docker-in-Docker & persistent caches |
-| **Code Quality (SAST)** | SonarQube Community Build | Automated static analysis across Java & TypeScript with webhook Quality Gates |
-| **Container Security** | Aqua Trivy | Pre-push container OS vulnerability scanning (`HIGH` & `CRITICAL` severity) |
-| **Container Registry** | Docker Hub (`shantanu1903`) | Multi-stage Alpine/slim images tagged per build (`1.0.<BUILD_NUMBER>`) |
-| **Cloud & IaC** | AWS EC2, Docker Compose, Terraform | Automated SSH deployment on Ubuntu EC2 with Terraform infrastructure definitions |
+### Application Services
+| Service | Stack | Internal Port | Notes |
+| :--- | :--- | :---: | :--- |
+| **Frontend & Reverse Proxy** | React, TypeScript, Vite, Nginx | `80` (`3000` external) | Serves UI, proxies API traffic, exposes `/health` |
+| **User Service** | Java 17, Spring Boot, Maven | `8081` | Connects to MongoDB Atlas (`user_db`) |
+| **Product Service** | Java 17, Spring Boot, Maven | `8082` | Connects to MongoDB Atlas (`product_db`) |
+| **Order Service** | Java 17, Spring Boot, Maven | `8083` | Connects to MongoDB Atlas (`order_db`) |
 
----
+### AWS Infrastructure (Terraform — `ap-south-2` Hyderabad)
+* **Compute & Networking:** Ubuntu 24.04 LTS `t3.small` EC2 instance (`20 GB gp3`), Elastic IP, custom VPC (`10.0.0.0/16`), public subnet (`10.0.1.0/24`), private subnet (`10.0.2.0/24`, isolated without NAT gateway), Internet Gateway, and public route table.
+* **Security Group:** Restricts SSH (`22`) to `my_ip`, and permits HTTP (`80`), HTTPS (`443`), and application traffic (`3000`).
+* **Production Runtime:** Docker Engine & Docker Compose v2 running at `/home/ubuntu/medpharm-erp/deployment/compose` with environment-injected MongoDB Atlas URIs and JWT secrets.
 
-## Key DevSecOps & Engineering Highlights
-
-* **Zero Hardcoded Secrets:** All sensitive credentials—including Docker Hub tokens, EC2 SSH keys, SonarQube auth tokens, and `.env.production` configs—are injected at runtime via Jenkins Credentials Manager and wiped via shell `trap` handlers on exit.
-* **Shift-Left Quality & Security Gates:** Enforces automated SonarQube Quality Gates (`0` new issues, `A` security rating across `6.3k` LOC) and Trivy image vulnerability scans before any artifact reaches Docker Hub or production.
-* **Build Performance Optimization:** Persists Maven repositories (`.m2`), SonarQube scanner plugins/runtimes (`.sonar`), and Trivy vulnerability databases across pipeline runs, completing full multi-service builds, scans, and deployments in ~5–6 minutes.
-* **Automated Release Hygiene:** Tags every build immutably (`1.0.<BUILD_NUMBER>`), verifies live service readiness via automated `/health` retries, and prunes dangling images on both the CI agent and remote EC2 host.
+### DevSecOps & CI/CD Tooling
+* **Jenkins Declarative Pipeline:** Parameterized multi-repository checkout (`APP_REPO_URL`, `APP_REPO_BRANCH`), persistent Maven (`.m2`) and SonarScanner (`.sonar`) caches, and post-build image cleanup (`5m 57s` verified end-to-end execution in Build #28).
+* **SonarQube & Quality Gate:** Static analysis across `6,300+` lines of Java and TypeScript code with `waitForQualityGate(abortPipeline: true)` (`0` new issues, `A` security rating verified).
+* **Trivy Container Scanning:** Scans built container images for `HIGH` and `CRITICAL` OS-package vulnerabilities (`--scanners vuln --pkg-types os --skip-db-update`) using a persistent host cache directory.
+* **Secret Management:** Zero hardcoded credentials in source control; Docker Hub tokens, EC2 SSH keys, EC2 host IP, SonarQube tokens, and `.env.production` are injected via **Jenkins Credentials Manager** and wiped with POSIX `trap` handlers.
+* **Kubernetes Manifests:** Production-structured manifests (`deployment/kubernetes/`) prepared for namespace, ConfigMap, Secret template, Deployments, Services, and Ingress (not yet deployed to a live cluster).
 
 ---
 
 ## Repository Structure
 
 ```text
-medpharm-erp-devops/
-├── app/
-│   ├── frontend/          # React + TypeScript web application
-│   ├── user-service/      # Spring Boot authentication & user microservice
-│   ├── product-service/   # Spring Boot medicine catalog & stock microservice
-│   └── order-service/     # Spring Boot order processing microservice
+medpharm-erp-devops-project/
 ├── deployment/
-│   ├── compose/           # Production Docker Compose stack for AWS EC2
-│   ├── docker/            # Multi-stage Dockerfiles for all 4 services
-│   ├── kubernetes/        # Kubernetes deployment & service manifests
-│   ├── scripts/           # Operational & deployment helper scripts
-│   └── terraform/         # AWS EC2 & Elastic IP infrastructure-as-code
-├── Jenkinsfile            # 9-stage declarative DevSecOps CI/CD pipeline
-└── sonar-project.properties
+│   ├── compose/
+│   │   └── docker-compose.yml          # Production multi-container stack for EC2
+│   ├── docker/
+│   │   ├── frontend.Dockerfile         # Multi-stage Node build + Nginx runtime
+│   │   ├── order-service.Dockerfile    # Multi-stage Java 17 Spring Boot image
+│   │   ├── product-service.Dockerfile  # Multi-stage Java 17 Spring Boot image
+│   │   └── user-service.Dockerfile     # Multi-stage Java 17 Spring Boot image
+│   ├── kubernetes/                     # Kubernetes manifests (00-namespace through 07-ingress)
+│   ├── scripts/                        # Operational helper scripts
+│   ├── sonarqube/
+│   │   └── docker-compose.yml          # Local SonarQube + PostgreSQL stack (env-parameterized)
+│   └── terraform/                      # AWS VPC, EC2, Security Group & Elastic IP IaC
+├── .gitignore                          # Excludes /app/, .env*, Terraform state & secrets
+├── Jenkinsfile                         # 9-stage multi-repo DevSecOps CI/CD pipeline
+├── README.md                           # Architecture & implementation documentation
+└── sonar-project.properties            # SonarQube multi-module Java & TypeScript config
 ```
+
+---
+
+## Local Setup & Prerequisites
+
+1. **Jenkins Credentials Required:**
+   * `dockerhub-credentials` (Username & Password / Access Token)
+   * `ec2-ssh-key` (Secret file — `.pem` private key)
+   * `ec2-host` (Secret text — target EC2 public IP or hostname)
+   * `frontend-env-production` (Secret file — frontend production `.env`)
+   * `SonarQube` server configuration & authentication token
+2. **Local SonarQube Stack (`deployment/sonarqube/docker-compose.yml`):**
+   * Export `SONAR_DB_PASSWORD` in your environment or local `.env` file before starting `docker compose up -d`.
+3. **Terraform Provisioning (`deployment/terraform/`):**
+   * Copy `terraform.tfvars.example` to `terraform.tfvars` and set `my_ip = "<YOUR_IP>/32"` before running `terraform init` and `terraform apply`.
 
 ---
 

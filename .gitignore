@@ -37,3 +37,6 @@ Thumbs.db
 # Keep local application credentials out of Git
 **/src/main/resources/application.yml
 deployment/kubernetes/*secret.yaml
+
+# Dynamically checked-out application source (excluded from DevOps repo)
+/app/
