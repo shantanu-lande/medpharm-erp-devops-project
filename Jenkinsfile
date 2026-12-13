@@ -77,16 +77,17 @@ pipeline {
             steps {
                 sh '''
                     set -e
+                    docker run --rm -v trivy-cache:/cache --entrypoint sh ${TRIVY_IMAGE} -c "[ -f /cache/db/trivy.db ] || trivy --cache-dir /cache image --download-db-only"
                     for svc in user-service product-service order-service; do
                         IMAGE_NAME="${DOCKERHUB_ORG}/medpharm-erp-${svc}"
                         docker build -f "deployment/docker/${svc}.Dockerfile" -t "${IMAGE_NAME}:1.0" -t "${IMAGE_NAME}:${IMAGE_TAG}" "app/${svc}"
                         echo "=== Scanning ${IMAGE_NAME}:${IMAGE_TAG} with Trivy ==="
-                        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v /tmp/.trivy-cache:/cache ${TRIVY_IMAGE} --cache-dir /cache image --scanners vuln --pkg-types os --skip-db-update --severity HIGH,CRITICAL --exit-code 0 "${IMAGE_NAME}:${IMAGE_TAG}"
+                        docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/cache ${TRIVY_IMAGE} --cache-dir /cache image --scanners vuln --pkg-types os --skip-db-update --severity HIGH,CRITICAL --exit-code 0 "${IMAGE_NAME}:${IMAGE_TAG}"
                     done
                     FRONTEND_IMAGE="${DOCKERHUB_ORG}/medpharm-erp-frontend"
                     docker build -f "deployment/docker/frontend.Dockerfile" -t "${FRONTEND_IMAGE}:1.0" -t "${FRONTEND_IMAGE}:${IMAGE_TAG}" .
                     echo "=== Scanning ${FRONTEND_IMAGE}:${IMAGE_TAG} with Trivy ==="
-                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v /tmp/.trivy-cache:/cache ${TRIVY_IMAGE} --cache-dir /cache image --scanners vuln --pkg-types os --skip-db-update --severity HIGH,CRITICAL --exit-code 0 "${FRONTEND_IMAGE}:${IMAGE_TAG}"
+                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/cache ${TRIVY_IMAGE} --cache-dir /cache image --scanners vuln --pkg-types os --skip-db-update --severity HIGH,CRITICAL --exit-code 0 "${FRONTEND_IMAGE}:${IMAGE_TAG}"
                 '''
             }
         }
