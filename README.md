@@ -50,6 +50,14 @@ GitHub Repositories
 | **Product Service** | Java 17, Spring Boot, Maven | `8082` | Connects to MongoDB Atlas (`product_db`) |
 | **Order Service** | Java 17, Spring Boot, Maven | `8083` | Connects to MongoDB Atlas (`order_db`) |
 
+### Published Container Images (Docker Hub — `shantanu1903`)
+| Image Repository | Base Runtime | Purpose |
+| :--- | :--- | :--- |
+| `shantanu1903/medpharm-erp-frontend` | `node:20-alpine` → `nginx:alpine` | Multi-stage React/Vite production bundle & reverse proxy |
+| `shantanu1903/medpharm-erp-user-service` | `eclipse-temurin:17-jre` | Authentication & user profile microservice (`8081`) |
+| `shantanu1903/medpharm-erp-product-service` | `eclipse-temurin:17-jre` | Pharmaceutical catalog & inventory microservice (`8082`) |
+| `shantanu1903/medpharm-erp-order-service` | `eclipse-temurin:17-jre` | B2B order processing microservice (`8083`) |
+
 ### AWS Infrastructure (Terraform — `ap-south-2` Hyderabad)
 * **Compute & Networking:** Ubuntu 24.04 LTS `t3.small` EC2 instance (`20 GB gp3`), Elastic IP, custom VPC (`10.0.0.0/16`), public subnet (`10.0.1.0/24`), private subnet (`10.0.2.0/24`, isolated without NAT gateway), Internet Gateway, and public route table.
 * **Security Group:** Restricts SSH (`22`) to `my_ip`, and permits HTTP (`80`), HTTPS (`443`), and application traffic (`3000`).
