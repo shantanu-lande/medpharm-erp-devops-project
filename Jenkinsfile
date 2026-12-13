@@ -13,7 +13,7 @@ pipeline {
         IMAGE_TAG     = "1.0.${BUILD_NUMBER}"
         EC2_HOST      = credentials('ec2-host')
         EC2_USER      = 'ubuntu'
-        COMPOSE_DIR   = '/home/ubuntu/medpharm-erp/deployment/compose'
+        COMPOSE_DIR   = '/home/ubuntu/medpharm-erp-devops/deployment/compose'
     }
     stages {
         stage('Checkout') {

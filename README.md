@@ -53,7 +53,7 @@ GitHub Repositories
 ### AWS Infrastructure (Terraform — `ap-south-2` Hyderabad)
 * **Compute & Networking:** Ubuntu 24.04 LTS `t3.small` EC2 instance (`20 GB gp3`), Elastic IP, custom VPC (`10.0.0.0/16`), public subnet (`10.0.1.0/24`), private subnet (`10.0.2.0/24`, isolated without NAT gateway), Internet Gateway, and public route table.
 * **Security Group:** Restricts SSH (`22`) to `my_ip`, and permits HTTP (`80`), HTTPS (`443`), and application traffic (`3000`).
-* **Production Runtime:** Docker Engine & Docker Compose v2 running at `/home/ubuntu/medpharm-erp/deployment/compose` with environment-injected MongoDB Atlas URIs and JWT secrets.
+* **Production Runtime:** Docker Engine & Docker Compose v2 running at `/home/ubuntu/medpharm-erp-devops/deployment/compose` with environment-injected MongoDB Atlas URIs and JWT secrets.
 
 ### DevSecOps & CI/CD Tooling
 * **Jenkins Declarative Pipeline:** Parameterized multi-repository checkout (`APP_REPO_URL`, `APP_REPO_BRANCH`), persistent Maven (`.m2`) and SonarScanner (`.sonar`) caches, and post-build image cleanup (`5m 57s` verified end-to-end execution in Build #28).
